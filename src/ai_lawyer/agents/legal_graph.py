@@ -11,6 +11,7 @@ from typing import TypedDict, List, Dict, Any, Optional
 from langgraph.graph import StateGraph, START, END
 
 from ..embeddings.hybrid_retriever import HybridLegalRetriever
+from ..guardrails.verifier import CitationVerifier
 from .llm_client import GeminiLegalClient
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,7 @@ class LegalAgentState(TypedDict):
     devils_advocate_loopholes: List[Dict[str, str]]
     recommended_strategy: str
     drafted_legal_notice: str
+    citation_verification: Dict[str, Any]
     trace: List[Dict[str, Any]]
     elapsed_seconds: float
 
@@ -124,6 +126,7 @@ class AILawyerGraph:
 
     def __init__(self, retriever: Optional[HybridLegalRetriever] = None):
         self.llm = GeminiLegalClient()
+        self.verifier = CitationVerifier()
         self.retriever = retriever or self._build_default_retriever()
         self.graph = self._compile_graph()
 
@@ -140,13 +143,15 @@ class AILawyerGraph:
         workflow.add_node("research_rag_agent", self._node_research_rag)
         workflow.add_node("devils_advocate_agent", self._node_devils_advocate)
         workflow.add_node("drafting_agent", self._node_drafting)
+        workflow.add_node("verifier_agent", self._node_verifier)
 
         # 2. Sequential & Evaluated Edges
         workflow.add_edge(START, "intake_agent")
         workflow.add_edge("intake_agent", "research_rag_agent")
         workflow.add_edge("research_rag_agent", "devils_advocate_agent")
         workflow.add_edge("devils_advocate_agent", "drafting_agent")
-        workflow.add_edge("drafting_agent", END)
+        workflow.add_edge("drafting_agent", "verifier_agent")
+        workflow.add_edge("verifier_agent", END)
 
         return workflow.compile()
 
@@ -324,6 +329,28 @@ The Legal Notice MUST follow formal Indian legal drafting conventions:
             "trace": trace
         }
 
+    # --- Node 5: Anti-Hallucination Citation Verifier ---
+    def _node_verifier(self, state: LegalAgentState) -> Dict[str, Any]:
+        draft = state.get("drafted_legal_notice", "")
+        rights = state.get("legal_rights_summary", "")
+        trace = list(state.get("trace", []))
+
+        # Run verification across both the legal rights analysis and the drafted notice
+        combined_text = f"{rights}\n\n{draft}"
+        verification_report = self.verifier.verify_document(combined_text)
+
+        trace.append({
+            "step": 5,
+            "agent": "Anti-Hallucination Citation Verifier",
+            "action": "Statutory Registry Cross-Verification",
+            "detail": f"Verified {verification_report['verified_count']} valid statutes; Detected {verification_report['hallucination_count']} hallucinations. Accuracy: {verification_report['verification_accuracy_percent']}%."
+        })
+
+        return {
+            "citation_verification": verification_report,
+            "trace": trace
+        }
+
     def consult(self, grievance: str) -> Dict[str, Any]:
         """Runs the legal multi-agent pipeline on a citizen's grievance."""
         start_t = time.time()
@@ -336,6 +363,7 @@ The Legal Notice MUST follow formal Indian legal drafting conventions:
             "devils_advocate_loopholes": [],
             "recommended_strategy": "",
             "drafted_legal_notice": "",
+            "citation_verification": {},
             "trace": [],
             "elapsed_seconds": 0.0
         }
