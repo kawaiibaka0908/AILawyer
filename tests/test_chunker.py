@@ -18,12 +18,16 @@ Provided further that no such complaint shall be entertained unless it is filed 
 Provided that where a member, for any reason, is unable to conduct a proceeding till it is completed, the President and the other member shall conduct such proceeding de novo.
 """
 
-chunker = LegalSectionChunker(domain="consumer", act_name="Consumer Protection Act, 2019")
-chunks = chunker.extract_sections(sample_law)
+def test_legal_section_chunker():
+    chunker = LegalSectionChunker(domain="consumer", act_name="Consumer Protection Act, 2019")
+    chunks = chunker.extract_sections(sample_law)
 
-print(f"Extracted {len(chunks)} legal section chunks.\n")
-for c in chunks:
-    print(f"--- Chunk: {c['chunk_id']} ---")
-    print(f"Title: {c['section_title']}")
-    print(f"Has Proviso: {c['has_proviso']} | Has Limitation: {c['has_limitation']}")
-    print(f"Content Preview:\n{c['content'][:180]}...\n")
+    assert len(chunks) == 2, f"Expected 2 chunks, got {len(chunks)}"
+    assert chunks[0]["section_number"] == "35"
+    assert chunks[0]["has_proviso"] is True
+    assert chunks[0]["has_limitation"] is True
+    assert chunks[1]["section_number"] == "36"
+
+if __name__ == "__main__":
+    test_legal_section_chunker()
+    print("✔ test_chunker passed!")

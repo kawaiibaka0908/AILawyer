@@ -6,28 +6,23 @@ sys.path.insert(0, str(cur_dir / "src"))
 
 from ai_lawyer.guardrails.verifier import CitationVerifier
 
-verifier = CitationVerifier()
+def test_citation_verifier():
+    verifier = CitationVerifier()
 
-test_legal_text = """
-The respondent is liable under Section 35 of the Consumer Protection Act, 2019 for deficiency in service.
-Furthermore, the withholding of security deposit violates Section 10 of the Model Tenancy Act, 2021.
-This conduct also constitutes cheating under Section 318 BNS.
-However, the client also cited Section 999 of the Consumer Protection Act, 2019 which is completely bogus.
-"""
+    test_legal_text = """
+    The respondent is liable under Section 35 of the Consumer Protection Act, 2019 for deficiency in service.
+    Furthermore, the withholding of security deposit violates Section 10 of the Model Tenancy Act, 2021.
+    This conduct also constitutes cheating under Section 318 BNS.
+    However, the client also cited Section 999 of the Consumer Protection Act, 2019 which is completely bogus.
+    """
 
-print("=== Running Citation Verification on Generated Draft ===")
-report = verifier.verify_document(test_legal_text)
+    report = verifier.verify_document(test_legal_text)
 
-print(f"Total Citations Analyzed: {report['total_citations_analyzed']}")
-print(f"Verified Count: {report['verified_count']}")
-print(f"Hallucination Count: {report['hallucination_count']}")
-print(f"Verification Accuracy: {report['verification_accuracy_percent']}%")
-print(f"Passed Verification: {report['passed_verification']}\n")
+    assert report["total_citations_analyzed"] >= 4
+    assert report["verified_count"] >= 3
+    assert report["hallucination_count"] >= 1
+    assert any("999" in h["citation"] for h in report["hallucinated_citations"])
 
-print("--- VERIFIED STATUTES ---")
-for v in report["verified_citations"]:
-    print(f"✔ [{v['status']}] {v['section']} of {v['act']} -> {v['title']}")
-
-print("\n--- DETECTED HALLUCINATIONS ---")
-for h in report["hallucinated_citations"]:
-    print(f"✖ [{h['status']}] {h['citation']} -> Reason: {h['reason']}")
+if __name__ == "__main__":
+    test_citation_verifier()
+    print("✔ test_verifier passed!")

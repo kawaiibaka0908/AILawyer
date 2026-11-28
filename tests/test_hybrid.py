@@ -38,17 +38,23 @@ docs = [
     }
 ]
 
-retriever = HybridLegalRetriever()
-retriever.add_documents(docs)
+def test_hybrid_retriever_exact_section():
+    retriever = HybridLegalRetriever()
+    retriever.add_documents(docs)
 
-print("=== Test 1: Exact Statutory Query ===")
-q1 = "Section 35 limitation period"
-res1 = retriever.retrieve(q1, top_k=2)
-for r in res1:
-    print(f"[{r['chunk_id']}] (RRF Score: {r['rrf_score']}) -> {r['section_title']}")
+    res = retriever.retrieve("Section 35 limitation period", top_k=2)
+    assert len(res) > 0
+    assert res[0]["chunk_id"] == "cpa_sec_35_complaint_procedure"
 
-print("\n=== Test 2: Layperson Conceptual Query ===")
-q2 = "landlord took 50000 deposit and refusing to return it after I vacated"
-res2 = retriever.retrieve(q2, top_k=2)
-for r in res2:
-    print(f"[{r['chunk_id']}] (RRF Score: {r['rrf_score']}) -> {r['section_title']}")
+def test_hybrid_retriever_layperson():
+    retriever = HybridLegalRetriever()
+    retriever.add_documents(docs)
+
+    res = retriever.retrieve("landlord took 50000 deposit and refusing to return it", top_k=2)
+    assert len(res) > 0
+    assert res[0]["chunk_id"] == "tenancy_sec_10_security_deposit"
+
+if __name__ == "__main__":
+    test_hybrid_retriever_exact_section()
+    test_hybrid_retriever_layperson()
+    print("✔ test_hybrid passed!")
