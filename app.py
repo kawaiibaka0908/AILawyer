@@ -323,16 +323,26 @@ if res:
         with v_col3:
             st.metric("Registry Accuracy", f"{verification.get('verification_accuracy_percent', 100)}%")
 
-        citations = verification.get("citations_checked", [])
-        if citations:
+        verified_list = verification.get("verified_citations", [])
+        hallucinated_list = verification.get("hallucinated_citations", [])
+        unrecognized_list = verification.get("unrecognized_acts", [])
+
+        if verified_list or hallucinated_list or unrecognized_list:
             st.markdown("#### 🔎 Citation Audit Table")
-            for c in citations:
-                status_icon = "✅" if c.get("is_valid") else "❌"
-                status_text = "VERIFIED IN STATUTE" if c.get("is_valid") else "UNVERIFIED / HALLUCINATED"
-                
+            for c in verified_list:
                 with st.container():
-                    st.markdown(f"**{status_icon} Section {c.get('section')} of {c.get('act')}** — `{status_text}`")
-                    st.caption(f"Matched Authority: *{c.get('details')}*")
+                    st.markdown(f"**✅ Section {c.get('section')} of {c.get('act')}** — `VERIFIED IN STATUTE`")
+                    st.caption(f"Matched Authority: *{c.get('title')}* (Mention: `{c.get('citation')}`)")
+                    st.divider()
+            for h in hallucinated_list:
+                with st.container():
+                    st.markdown(f"**❌ Section {h.get('section')} of {h.get('act')}** — `HALLUCINATED / INVALID`")
+                    st.caption(f"Reason: *{h.get('reason')}* (Mention: `{h.get('citation')}`)")
+                    st.divider()
+            for u in unrecognized_list:
+                with st.container():
+                    st.markdown(f"**⚠️ {u.get('citation')}** — `UNRECOGNIZED STATUTE`")
+                    st.caption(f"Note: *{u.get('reason')}*")
                     st.divider()
         else:
             st.info("No specific statutory citations were extracted from the document.")
